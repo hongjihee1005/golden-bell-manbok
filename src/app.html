@@ -248,6 +248,7 @@ function Mascot(){ return h('div',{html:mascotSVG()}); }
 // 학교 네트워크에서 기기끼리 직접 연결(WebRTC)이 막히면 공개 중계 서버로 메시지를 주고받아요.
 // 메시지는 방 번호로 만든 열쇠로 암호화해서 보내요.
 const RELAY_URLS = params.get('relay') ? params.get('relay').split(',') : ['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
+const TEST_DROP = +(params.get('drop')||0); // 시험용: 중계 메시지를 일부러 버려 보기
 const TOPIC = pin => 'mbtteok-gb-v1/' + pin;
 const enc8 = new TextEncoder(), dec8 = new TextDecoder();
 async function roomKey(pin){
@@ -298,7 +299,7 @@ class MiniMqtt {
   }
   _sub(t){ const id=this.pid++; this.ws.send(MiniMqtt.pkt(0x82, MiniMqtt.cat(new Uint8Array([id>>8,id&255]), MiniMqtt.str(t), new Uint8Array([0])))); }
   subscribe(t){ this.subs.push(t); if(this.ready) this._sub(t); }
-  publish(t, bytes){ if(!this.ready) return false; try{ this.ws.send(MiniMqtt.pkt(0x30, MiniMqtt.cat(MiniMqtt.str(t), bytes))); return true; }catch(e){ return false; } }
+  publish(t, bytes){ if(!this.ready) return false; if (TEST_DROP && Math.random()<TEST_DROP) return true; try{ this.ws.send(MiniMqtt.pkt(0x30, MiniMqtt.cat(MiniMqtt.str(t), bytes))); return true; }catch(e){ return false; } }
   close(){ this.onclose=null; try{ this.ws.close(); }catch(e){} }
 }
 
@@ -307,7 +308,7 @@ const HostRelay = {
   clients:[], key:null, vconns:new Map(), chain:Promise.resolve(), watch:null,
   async start(pin){
     this.stop();
-    this.key = await roomKey(pin);
+    this.key = await roomKey(pin); this.pin = pin;
     const up = TOPIC(pin)+'/up';
     RELAY_URLS.forEach(url=>{
       const open = ()=>{
@@ -321,6 +322,7 @@ const HostRelay = {
     this.watch = setInterval(()=>{ const now=Date.now(); this.vconns.forEach(v=>{ if(v.open && now-v.seen>15000){ v.open=false; this.vconns.delete(v._sid); hostOnClose(v); } }); }, 3000);
   },
   stop(){ this.clients.forEach(c=>c.close()); this.clients=[]; clearInterval(this.watch); },
+  sendAll(client, obj){ const t = TOPIC(this.pin)+'/all'; this.chain = this.chain.then(()=>sealMsg(this.key, obj)).then(b=>client.publish(t, b)).catch(()=>{}); },
   onUp(client, pin, m){
     if (!m || typeof m!=='object' || !m.sid) return;
     const sid = String(m.sid).slice(0,40);
@@ -336,7 +338,10 @@ const HostRelay = {
     // 학생이 다른 중계 서버로 옮겨 왔으면 그쪽으로 다시 이어 주기
     const p = H.players.get(sid);
     if (p && m.type!=='join' && p.conn!==v && (!p.conn || p.conn.via==='relay' || !p.conn.open)){ p.conn=v; p.online=true; syncPlayer(p); refreshHostView(); }
-    if (m.type==='ping') return;
+    if (m.type==='ping'){
+      if (p && p.conn===v && m.vk!=null){ const ex = expectedVk(); if (ex && ex.indexOf(m.vk)<0 && (!p._syncAt || Date.now()-p._syncAt>3500)){ p._syncAt = Date.now(); syncPlayer(p); } }
+      return;
+    }
     hostOnData(v, m);
   },
 };
@@ -514,7 +519,24 @@ function joinURL(){
   return u.toString();
 }
 function sendTo(p, msg){ if (p && p.conn && p.conn.open){ try{ p.conn.send(msg); }catch(e){} } }
-function broadcast(fn){ H.players.forEach(p=>{ const m = fn(p); if(m) sendTo(p,m); }); }
+// 중계 서버로 연결된 학생에게는 한 번에 묶어 보냄(중계 서버가 짧은 시간에 많은 메시지를 버리는 일을 줄임)
+function broadcast(fn){
+  const bulk = new Map();
+  H.players.forEach(p=>{ const m = fn(p); if(!m) return; const c = p.conn;
+    if (c && c.via==='relay' && c.open){ if(!bulk.has(c.client)) bulk.set(c.client,{}); bulk.get(c.client)[p.sid]=m; }
+    else sendTo(p,m); });
+  bulk.forEach((m,client)=>HostRelay.sendAll(client,{type:'bulk', m}));
+}
+// 학생 화면이 지금 단계와 맞는지(학생이 보낸 표시로) 확인
+function expectedVk(){
+  const n = H.qi+1;
+  if (H.phase==='lobby' || H.phase==='resume') return ['L'];
+  if (H.phase==='question') return ['Q'+n];
+  if (H.phase==='closed') return ['Q'+n,'C'+n];
+  if (H.phase==='reveal' || H.phase==='board') return ['R'+n];
+  if (H.phase==='final') return ['F'];
+  return null;
+}
 function onlineCount(){ let n=0; H.players.forEach(p=>{ if(p.online) n++; }); return n; }
 
 function hostOnData(conn, msg){
@@ -652,6 +674,7 @@ function nextQuestion(){
   }, 100);
 }
 function hostAnswer(p, msg){
+  if (H.phase==='question' && msg.num===H.qi+1 && H.answers.has(p.sid)){ sendTo(p, {type:'ack', num:H.qi+1, order:H.answers.get(p.sid).order+1}); return; }
   if (H.phase!=='question' || msg.num !== H.qi+1 || H.answers.has(p.sid)) return;
   if (Date.now() > H.qStartAt + H.qDuration + 1000) return;
   const q = curQ();
@@ -902,16 +925,17 @@ function stuConnect(first){
     };
     RELAY_URLS.forEach((url, i)=>{
       const tag = '예비'+(i+1);
-      const mq = new MiniMqtt(url); all.push(mq); mq.subscribe(down);
+      const mq = new MiniMqtt(url); all.push(mq); mq.subscribe(down); mq.subscribe(TOPIC(S.pin)+'/all');
       let chainIn = Promise.resolve(), chainOut = Promise.resolve(), pingT = null, settled = false;
       const send = obj => { chainOut = chainOut.then(()=>sealMsg(key, {...obj, sid:S.sid})).then(b=>mq.publish(TOPIC(S.pin)+'/up', b)).catch(()=>{}); };
       mq.onmsg = (t, bytes)=>{ chainIn = chainIn.then(()=>openMsg(key, bytes)).then(m=>{
         if (!alive()) return;
+        if (m && m.type==='bulk'){ if (!won || S.mq!==mq || !m.m) return; m = m.m[S.sid]; if (!m) return; }
         if (!won){
           if (!m || m.type!=='welcome') return;
           won = true; settled = true; S.mq = mq; S.conn = { open:true, send };
           all.forEach(o=>{ if (o!==mq) try{ o.close(); }catch(e){} });
-          clearInterval(S.pingT); S.pingT = pingT;
+          clearInterval(pingT); clearInterval(S.pingT); S.pingT = setInterval(()=>{ if (alive()) send({type:'ping', vk:S.vk}); }, 4000);
           mq.onclose = ()=>{ if (alive() && !S.kicked && !S.done) stuLost(); };
         } else if (S.mq!==mq) return;
         stuOnData(m);
@@ -921,7 +945,7 @@ function stuConnect(first){
       mq.connect(10000).then(()=>{
         if (!alive() || won){ mq.close(); return; }
         send({type:'join', name:S.name, avatar:S.avatar});
-        pingT = setInterval(()=>{ if (alive()) send({type:'ping'}); else clearInterval(pingT); }, 5000);
+        pingT = setInterval(()=>{ if (!alive()) return clearInterval(pingT); if (!won) send({type:'join', name:S.name, avatar:S.avatar}); }, 2000);
         setTimeout(()=>{ if (!settled && !won && alive()){ settled = true; clearInterval(pingT); lose(mq, tag+' 응답 없음'); } }, 9000);
       }).catch(()=>{ if (!settled){ settled = true; lose(mq, tag+' 막힘'); } });
       }, i*1200 + Math.random()*(round===1?2000:800));
@@ -955,13 +979,13 @@ function stuLost(){
 function stuOnData(msg){
   if (!msg || typeof msg!=='object') return;
   switch(msg.type){
-    case 'welcome': S.joined=true; S.name=msg.name; S.avatar=msg.avatar; break;
-    case 'lobby': stuWaiting(); break;
-    case 'question': stuQuestion(msg); break;
-    case 'ack': if (S.q && msg.num===S.q.num){ S.answered=true; S.q.order=msg.order; stuSubmitted(); } break;
-    case 'closed': if (S.q && msg.num===S.q.num){ S.q.open=false; clearInterval(S.tmr); if(!S.answered) stuStatus('⏰ 시간 끝!', '선생님이 정답을 공개할 때까지 기다려요'); } break;
-    case 'reveal': stuReveal(msg); break;
-    case 'final': stuFinal(msg); break;
+    case 'welcome': if (S.vk==null) S.vk=''; S.joined=true; S.name=msg.name; S.avatar=msg.avatar; break;
+    case 'lobby': S.vk='L'; stuWaiting(); break;
+    case 'question': S.vk=(msg.open?'Q':'C')+msg.num; stuQuestion(msg); break;
+    case 'ack': if (S.q && msg.num===S.q.num){ S.answered=true; S.pend=null; clearInterval(S.pendT); S.q.order=msg.order; stuSubmitted(); } break;
+    case 'closed': if (S.q && msg.num===S.q.num){ S.vk='C'+msg.num; S.q.open=false; clearInterval(S.tmr); if(!S.answered) stuStatus('⏰ 시간 끝!', '선생님이 정답을 공개할 때까지 기다려요'); } break;
+    case 'reveal': S.vk='R'+msg.num; S.pend=null; clearInterval(S.pendT); stuReveal(msg); break;
+    case 'final': S.vk='F'; stuFinal(msg); break;
     case 'kicked': S.kicked=true; S.joined=false; S.attempt++; clearInterval(S.pingT); try{localStorage.removeItem(STU_KEY);}catch(e){} try{S.peer&&S.peer.destroy();}catch(e){} try{S.mq&&S.mq.close();}catch(e){} (S.relayAll||[]).forEach(o=>{ try{ o.close(); }catch(e){} }); studentJoin('선생님이 방에서 내보냈어요. 다시 들어올 수 있어요.'); break;
   }
 }
@@ -983,7 +1007,11 @@ function stuQuestion(m){
   const bar = h('i',{style:'transform:scaleX(1)'});
   const send = value => {
     if (S.answered) return; S.answered = true; Sfx.click();
-    try{ S.conn.send({type:'answer', num:m.num, value}); }catch(e){}
+    const msg = {type:'answer', num:m.num, value};
+    try{ S.conn.send(msg); }catch(e){}
+    // 받았다는 답이 없으면 몇 번 더 보냄(선생님 쪽은 같은 답을 두 번 세지 않음)
+    S.pend = msg; clearInterval(S.pendT); let k = 0;
+    S.pendT = setInterval(()=>{ if (!S.pend || S.pend!==msg || ++k>6){ clearInterval(S.pendT); return; } try{ S.conn && S.conn.send(msg); }catch(e){} }, 2500);
     stuSubmitted();
   };
   let area;
