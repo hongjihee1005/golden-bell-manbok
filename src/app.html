@@ -64,6 +64,7 @@ input,select{font-family:inherit}
 .center > .av.mascot{width:120px;height:120px}
 .ptag .av{width:40px;height:40px}
 .ptag.off{opacity:.4}
+.players.many{gap:6px;max-width:1500px}.players.many .ptag{font-size:15px;padding:2px 10px 2px 2px}.players.many .ptag .av{width:26px;height:26px}
 .ptag button{background:none;font-size:16px;color:#c9a;padding:0 2px}
 
 /* 문제 */
@@ -330,9 +331,16 @@ const HostRelay = {
       };
       open();
     });
-    this.watch = setInterval(()=>{ const now=Date.now(); this.vconns.forEach(v=>{ if(v.open && now-v.seen>15000){ v.open=false; this.vconns.delete(v._sid); hostOnClose(v); } }); }, 3000);
+    this.watch = setInterval(()=>{ const now=Date.now(); this.vconns.forEach(v=>{ if(v.open && now-v.seen>20000){ v.open=false; this.vconns.delete(v._sid); hostOnClose(v); } }); }, 3000);
   },
   stop(){ this.clients.forEach(c=>c.close()); this.clients=[]; clearInterval(this.watch); },
+  // 학생 한 명에게 가는 메시지도 0.3초씩 모아서 한 번에 보냄(많은 학생이 한꺼번에 들어올 때 중계 서버가 버리지 않게)
+  queue(client, sid, obj){
+    if (!this.q) this.q = new Map();
+    let b = this.q.get(client); if (!b){ b = {}; this.q.set(client, b); }
+    (b[sid] = b[sid] || []).push(obj);  // 학생마다 차례대로 여러 개(들어옴 → 대기실 등)
+    if (!this.qt) this.qt = setTimeout(()=>{ this.qt=null; const q=this.q; this.q=new Map(); q.forEach((m,c)=>{ for (const part of splitBulk(m)) this.sendAll(c,{type:'bulk', m:part}); }); }, 300);
+  },
   sendAll(client, obj){ const t = TOPIC(this.pin)+'/all'; this.chain = this.chain.then(()=>sealMsg(this.key, obj)).then(b=>client.publish(t, b)).catch(()=>{}); },
   onUp(client, pin, m){
     if (!m || typeof m!=='object' || !m.sid) return;
@@ -341,7 +349,7 @@ const HostRelay = {
     if (!v || v.client!==client || !v.open){
       let chain = Promise.resolve();
       v = { _sid:sid, open:true, via:'relay', client, seen:Date.now(),
-        send:(obj)=>{ chain = chain.then(()=>sealMsg(this.key, obj)).then(b=>client.publish(TOPIC(pin)+'/d/'+sid, b)).catch(()=>{}); },
+        send:(obj)=>{ this.queue(client, sid, obj); },
         close:()=>{ v.open=false; this.vconns.delete(sid); } };
       this.vconns.set(sid, v);
     }
@@ -546,8 +554,17 @@ function broadcast(fn){
   H.players.forEach(p=>{ const m = fn(p); if(!m) return; const c = p.conn;
     if (c && c.via==='relay' && c.open){ if(!bulk.has(c.client)) bulk.set(c.client,{}); bulk.get(c.client)[p.sid]=m; }
     else sendTo(p,m); });
-  bulk.forEach((m,client)=>HostRelay.sendAll(client,{type:'bulk', m}));
+  bulk.forEach((m,client)=>{
+    // 모든 학생에게 같은 내용은 한 번만(c), 학생마다 다른 것만 따로(m)
+    const sids = Object.keys(m); const c = {};
+    if (sids.length>1){ const f = m[sids[0]];
+      Object.keys(f).forEach(k=>{ const v = JSON.stringify(f[k]); if (sids.every(id=>id in m && JSON.stringify(m[id][k])===v)) c[k]=f[k]; });
+      sids.forEach(id=>{ const o={}; Object.keys(m[id]).forEach(k=>{ if(!(k in c)) o[k]=m[id][k]; }); m[id]=o; }); }
+    for (const part of splitBulk(m)) HostRelay.sendAll(client,{type:'bulk', c, m:part});
+  });
 }
+// 한 메시지가 너무 커지지 않게 학생 70명씩 나눔
+function splitBulk(m){ const ids=Object.keys(m), out=[]; for(let i=0;i<ids.length;i+=70){ const o={}; ids.slice(i,i+70).forEach(id=>o[id]=m[id]); out.push(o); } return out; }
 // 학생 화면이 지금 단계와 맞는지(학생이 보낸 표시로) 확인
 function expectedVk(){
   const n = H.qi+1;
@@ -576,7 +593,7 @@ function hostOnData(conn, msg){
       if (names.has(name)){ let k=2; while(names.has(name+k)) k++; name = name+k; }
       p = {sid, name, avatar, score:0, conn:null, online:false, lastGain:0};
       H.players.set(sid, p);
-      if (H.phase==='lobby' || H.phase==='resume') Sfx.pop();
+      if ((H.phase==='lobby' || H.phase==='resume') && (!H._popAt || Date.now()-H._popAt>250)){ H._popAt=Date.now(); Sfx.pop(); }
     } else if (H.phase==='lobby'){ p.avatar = avatar; }
     if (p.conn && p.conn!==conn){ try{ p.conn.close(); }catch(e){} }
     p.conn = conn; p.online = true; conn._sid = sid;
@@ -603,9 +620,10 @@ function questionMsg(p){
 }
 function revealMsg(p){
   const q = curQ(); const r = H.results.get(p.sid);
-  return {type:'reveal', num:H.qi+1, total:H.list.length, answered:!!r, correct:r?r.correct:false, gained:r?r.gained:0, score:p.score, rank:rankOf(p), n:H.players.size, answerText:answerText(q), ex:q.ex};
+  return {type:'reveal', num:H.qi+1, total:H.list.length, answered:!!r, correct:r?r.correct:false, gained:r?r.gained:0, score:p.score, rank:p.rank||rankOf(p), n:H.players.size, answerText:answerText(q), ex:q.ex};
 }
 function syncPlayer(p){
+  if (H.phase==='reveal' || H.phase==='board') ranking();
   if (H.phase==='lobby' || H.phase==='resume') sendTo(p,{type:'lobby'});
   else if (H.phase==='question' || H.phase==='closed') sendTo(p, questionMsg(p));
   else if (H.phase==='reveal' || H.phase==='board') sendTo(p, revealMsg(p));
@@ -624,8 +642,9 @@ function ranking(){
 }
 function rankOf(p){ ranking(); return p.rank; }
 
+let lobbyT = null;
 function refreshHostView(){
-  if (H.phase==='lobby' || H.phase==='resume') renderLobby();
+  if (H.phase==='lobby' || H.phase==='resume'){ if (!lobbyT) lobbyT = setTimeout(()=>{ lobbyT=null; if (H.phase==='lobby'||H.phase==='resume') renderLobby(); }, 400); }
   else if (H.phase==='question' || H.phase==='closed') updateQuestionCounter();
 }
 
@@ -653,12 +672,13 @@ function renderLobby(){
         qrNode),
       h('div',{class:'sub', style:'margin:16px 0 0'}, resume ? `이어서 하기: ${H.qi+2}번 문제부터 · 들어온 친구 ${onlineCount()} / ${players.length}명` : `들어온 친구 ${players.length}명`),
       h('div',{class:'muted', style:'font-size:15px;margin-top:4px'}, `연결 통로: 직접 연결 ${H.peer&&H.peer.open?'✓':'✕'} · 예비 연결 ${HostRelay.clients.length}/${RELAY_URLS.length}`),
-      h('div',{class:'players'}, players.map(p=>h('span',{class:'ptag'+(p.online?'':' off')+(seenTags.has(p.sid)?'':' new')}, Av(p.avatar), p.name,
-          resume?null:h('button',{title:'내보내기', onclick:()=>{ if(confirmKick(p)){} }},'✕')))),
-      players.length===0 ? h('p',{class:'muted', style:'font-size:20px'},'친구들이 들어오기를 기다리고 있어요...') : null,
       h('div',{class:'row', style:'margin-top:10px'},
         h('button',{class:'btn mint', disabled: players.length===0, onclick:()=>{ Sfx.music(false); Sfx.start(); nextQuestion(); }}, resume?'▶ 이어서 시작':'▶ 골든벨 시작!'),
         h('span',{class:'muted'}, `${H.list.length}문제`)),
+      h('div',{class:'players'+(players.length>40?' many':'')}, players.map(p=>h('span',{class:'ptag'+(p.online?'':' off')+(seenTags.has(p.sid)?'':' new')}, Av(p.avatar), p.name,
+          resume?null:h('button',{title:'내보내기', onclick:()=>{ if(confirmKick(p)){} }},'✕')))),
+      players.length===0 ? h('p',{class:'muted', style:'font-size:20px'},'친구들이 들어오기를 기다리고 있어요...') : null,
+
     ), resume ? rkButton() : null);
   if (RK.el) drawRanking();
   markSeen();
@@ -744,7 +764,7 @@ function scoreAll(){
 }
 function revealAnswer(){
   if (H.phase!=='closed') return;
-  scoreAll();
+  scoreAll(); ranking();
   H.phase='reveal';
   Sfx.reveal();
   broadcast(p=>revealMsg(p));
@@ -755,7 +775,7 @@ function acceptSA(n){
   // 선생님이 주관식 답을 정답으로 인정
   H.accepted.add(n);
   const before = new Map([...H.results].map(([k,v])=>[k,v.correct]));
-  scoreAll();
+  scoreAll(); ranking();
   H.results.forEach((r,sid)=>{ if (r.correct && !before.get(sid)) sendTo(H.players.get(sid), revealMsg(H.players.get(sid))); });
   hostSave(H.qi+1);
   Sfx.correct();
@@ -990,23 +1010,30 @@ function stuConnect(first){
         setTimeout(()=>{ if (alive() && !won) tryRelays(); }, 1500 + Math.random()*3500);
       }
     };
-    RELAY_URLS.forEach((url, i)=>{
-      const tag = '예비'+(i+1);
+    // 학생마다 먼저 붙는 중계 서버를 나눔(200명이 한 서버에 몰리지 않게). 먼저 붙은 곳에서 답이 오면 나머지는 붙지 않음
+    let hsh = 0; for (const ch of S.sid) hsh = (hsh*31 + ch.charCodeAt(0)) >>> 0;
+    const order = RELAY_URLS.map((u,k)=>k); if (order.length>=2 && (hsh + round) % 2) { order[0]=1; order[1]=0; }
+    order.forEach((ui, i)=>{
+      const url = RELAY_URLS[ui];
+      const tag = '예비'+(ui+1);
       const mq = new MiniMqtt(url); all.push(mq); mq.subscribe(down); mq.subscribe(TOPIC(S.pin)+'/all');
       let chainIn = Promise.resolve(), chainOut = Promise.resolve(), pingT = null, settled = false;
       const send = obj => { chainOut = chainOut.then(()=>sealMsg(key, {...obj, sid:S.sid})).then(b=>mq.publish(TOPIC(S.pin)+'/up', b)).catch(()=>{}); };
       mq.onmsg = (t, bytes)=>{ chainIn = chainIn.then(()=>openMsg(key, bytes)).then(m=>{
         if (!alive()) return;
-        if (m && m.type==='bulk'){ if (!won || S.mq!==mq || !m.m) return; m = m.m[S.sid]; if (!m) return; }
+        if (m && m.type==='bulk'){ if ((won && S.mq!==mq) || !m.m || !m.m[S.sid]) return; const x = m.m[S.sid]; const list = Array.isArray(x) ? x : [Object.assign({}, m.c||{}, x)]; list.forEach(handle); return; }
+        handle(m);
+      }).catch(()=>{}); };
+      const handle = m => {
         if (!won){
           if (!m || m.type!=='welcome') return;
           won = true; settled = true; S.mq = mq; S.conn = { open:true, send };
           all.forEach(o=>{ if (o!==mq) try{ o.close(); }catch(e){} });
-          clearInterval(pingT); clearInterval(S.pingT); S.pingT = setInterval(()=>{ if (alive()) send({type:'ping', vk:S.vk}); }, 4000);
+          clearInterval(pingT); clearInterval(S.pingT); S.pingT = setInterval(()=>{ if (alive()) send({type:'ping', vk:S.vk}); }, 6000);
           mq.onclose = ()=>{ if (alive() && !S.kicked && !S.done) stuLost(); };
         } else if (S.mq!==mq) return;
         stuOnData(m);
-      }).catch(()=>{}); };
+      };
       mq.onclose = ()=>{ clearInterval(pingT); if (!settled){ settled = true; lose(mq, tag+' 끊김'); } };
       setTimeout(()=>{ if (!alive() || won){ if(!settled){ settled=true; left--; } return; }
       mq.connect(10000).then(()=>{
@@ -1015,7 +1042,7 @@ function stuConnect(first){
         pingT = setInterval(()=>{ if (!alive()) return clearInterval(pingT); if (!won) send({type:'join', name:S.name, avatar:S.avatar}); }, 2000);
         setTimeout(()=>{ if (!settled && !won && alive()){ settled = true; clearInterval(pingT); lose(mq, tag+' 응답 없음'); } }, 9000);
       }).catch(()=>{ if (!settled){ settled = true; lose(mq, tag+' 막힘'); } });
-      }, i*1200 + Math.random()*(round===1?2000:800));
+      }, i*3000 + Math.random()*(round===1?2500:1000));
     });
   };
   if (params.get('forceRelay')==='1' || typeof Peer==='undefined') return tryRelays();
