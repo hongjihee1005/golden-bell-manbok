@@ -2879,6 +2879,11 @@ function hostSetup(){
     h('div',{class:'row', style:'margin-top:18px'},
       h('button',{class:'btn mint', onclick:()=>{Sfx.init();Sfx.click();hostCreate(null);}},'🎉 방 만들기'),
       saved ? h('button',{class:'btn yellow', onclick:()=>{Sfx.init();Sfx.click();hostCreate(saved);}}, `↩️ 이어서 하기 (방 ${saved.pin}, ${saved.nextQi+1}번 문제부터)`) : null,
+      saved ? h('button',{class:'btn white small', title:'저장된 이어서 하기를 지워요', onclick:e=>{
+        const b=e.currentTarget;
+        if (b._arm && Date.now()-b._arm<3000){ try{ localStorage.removeItem(HOST_KEY); }catch(x){} toast('이어서 하기를 지웠어요'); hostSetup(); return; }
+        b._arm=Date.now(); b.textContent='한 번 더 누르면 지워져요'; setTimeout(()=>{ if(b.isConnected) b.textContent='🗑 이어서 하기 지우기'; }, 3000);
+      }}, '🗑 이어서 하기 지우기') : null,
       h('button',{class:'btn white', onclick:landing},'처음으로'),
     ),
     location.protocol==='file:' ? h('p',{class:'err', style:'max-width:620px'},'지금은 내 컴퓨터의 파일로 열려 있어요. 학생 기기에서 들어오려면 이 파일을 인터넷 주소(웹사이트)에 올려서 그 주소로 열어 주세요.') : null,
