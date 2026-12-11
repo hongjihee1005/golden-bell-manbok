@@ -846,7 +846,7 @@ function drawRanking(){
     h('div',{class:'rkhead'},
       h('div',{class:'title', style:'font-size:36px;margin:0'},'🏆 전체 등수'),
       h('span',{class:'pill'}, `${where} · ${arr.length}명`),
-      h('span',{class:'row'}, perBtn(30), perBtn(50), h('button',{class:'btn small yellow', onclick:closeRanking},'✕ 닫기'))),
+      h('span',{class:'row'}, h('button',{class:'btn small yellow', onclick:closeRanking},'✕ 닫기'))),
     arr.length ? grid : h('p',{class:'sub'},'아직 들어온 친구가 없어요.'),
     h('div',{class:'rkfoot'},
       h('button',{class:'btn small white', disabled:n<2, onclick:()=>rkGo(-1)},'◀ 앞'),
