@@ -142,6 +142,17 @@ input,select{font-family:inherit}
   .timer{width:80px;height:80px;font-size:34px;border-width:6px}
   .pod .blk{width:96px} .pod .av{width:60px;height:60px}
 }
+.rkov{position:fixed;inset:0;background:#fff8ef;z-index:60;display:flex;flex-direction:column;padding:16px 22px;gap:10px}
+.rkov .rkhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rkov .rkgrid{flex:1;display:grid;grid-auto-flow:column;gap:8px 16px;align-content:start;overflow:hidden}
+.rkov .rr{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:4px 12px;box-shadow:0 2px 0 rgba(74,52,40,.12);min-width:0}
+.rkov .rr .rk{min-width:42px;font-weight:700;color:#e0577f;text-align:right}
+.rkov .rr .av{width:var(--avs);height:var(--avs);flex-shrink:0}
+.rkov .rr .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.rkov .rr.top1{background:#fff3c4}.rkov .rr.top2{background:#eef2f7}.rkov .rr.top3{background:#ffe8d6}
+.rkov .rr.off{opacity:.55}.rkov .rr.noav .av{display:none}
+.rkov .rkfoot{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.rkbtn{position:fixed;right:16px;bottom:16px;z-index:40}
 </style>
 </head>
 <body>
@@ -394,7 +405,7 @@ function landing(){
 // =====================================================================
 const H = {
   peer:null, pin:null, phase:'setup', list:[], qi:-1, players:new Map(), answers:new Map(), results:new Map(),
-  qStartAt:0, qDuration:0, timer:null, settings:{count:50, order:'level', time:{ox:10,mc:15,sa:20,m2:20}, sound:true, music:true},
+  qStartAt:0, qDuration:0, timer:null, settings:{set:2, count:50, order:'level', start:1, time:{ox:10,mc:15,sa:20,m2:20}, sound:true, music:true},
   accepted:new Set(), // 주관식에서 선생님이 추가로 인정한 답
 };
 const HOST_KEY='mbtteok-host-v1';
@@ -411,7 +422,7 @@ function hostLoad(){
 }
 
 function hostSetup(){
-  const s = H.settings;
+  const s = H.settings; QUESTIONS = QSETS[s.set||2] || QSETS[2];
   const saved = hostLoad();
   const sel = (val, opts, onch)=> h('select',{onchange:e=>onch(e.target.value)}, opts.map(([v,t])=>h('option',{value:v, selected: String(v)===String(val)},t)));
   const num = (k)=> h('input',{type:'number', min:5, max:120, value:s.time[k], onchange:e=>{s.time[k]=Math.max(5,Math.min(120,+e.target.value||s.time[k]));}});
@@ -420,8 +431,10 @@ function hostSetup(){
     h('div',{class:'title', style:'font-size:44px'},'골든벨 방 만들기'),
     h('div',{class:'card', style:'max-width:620px;width:100%'},
       h('div',{class:'settings'},
+        h('span',null,'문제 묶음'), sel(s.set||2, [[2,'새 문제 50개 (두 번째 묶음)'],[1,'처음 문제 50개 (첫 번째 묶음)']], v=>{ s.set=+v; QUESTIONS=QSETS[s.set]; }),
         h('span',null,'문제 수'), sel(s.count, [[50,'50문제 (전체)'],[30,'30문제'],[20,'20문제'],[10,'10문제']], v=>s.count=+v),
         h('span',null,'문제 순서'), sel(s.order, [['level','쉬운 문제부터 (하→중→상)'],['random','무작위로 섞기']], v=>s.order=v),
+        h('span',null,'몇 번 문제부터'), sel(s.start||1, [[1,'1번부터'],[11,'11번부터'],[21,'21번부터 (1~20번은 맨 뒤로)'],[31,'31번부터'],[41,'41번부터']], v=>s.start=+v),
         h('span',null,'O/X 제한 시간(초)'), num('ox'),
         h('span',null,'객관식 제한 시간(초)'), num('mc'),
         h('span',null,'주관식 제한 시간(초)'), num('sa'),
@@ -430,7 +443,7 @@ function hostSetup(){
         h('span',null,'대기실 배경음악'), sel(s.music?1:0, [[1,'켜기'],[0,'끄기']], v=>s.music=v==='1'),
       ),
       h('div',{class:'row', style:'margin-top:14px'},
-        h('button',{class:'btn white small', onclick:showQuestionList},'📖 문제 50개 미리 보기'),
+        h('button',{class:'btn white small', onclick:showQuestionList},'📖 고른 묶음 문제 미리 보기'),
       )
     ),
     h('div',{class:'row', style:'margin-top:18px'},
@@ -463,6 +476,8 @@ function buildList(){
   const n = Math.min(H.settings.count, idx.length);
   const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
   if (H.settings.order==='random') return shuffle(idx).slice(0,n);
+  const st = Math.max(0, Math.min(idx.length-1, (H.settings.start||1)-1));
+  if (st>0){ const rot = idx.slice(st).concat(idx.slice(0,st)); return rot.slice(0,n); }
   if (n>=idx.length) return idx;
   // 난이도별로 고르게 뽑아서 하→중→상 순서로
   const by = {하:[],중:[],상:[]}; idx.forEach(i=>by[QUESTIONS[i].lv].push(i));
@@ -476,12 +491,13 @@ function buildList(){
 function hostCreate(saved){
   Sfx.on = H.settings.sound;
   if (saved){
-    H.pin = saved.pin; H.list = saved.list; H.qi = saved.nextQi-1; H.settings = saved.settings;
+    H.pin = saved.pin; H.list = saved.list; H.qi = saved.nextQi-1; H.settings = saved.settings; if(!H.settings.set) H.settings.set=1;
     H.players = new Map(saved.players.map(p=>[p.sid,{...p, conn:null, online:false, lastGain:0}]));
   } else {
     H.pin = String(Math.floor(100000+Math.random()*900000));
     H.list = buildList(); H.qi=-1; H.players=new Map();
   }
+  QUESTIONS = QSETS[H.settings.set||2] || QSETS[2];
   show(h('div',{class:'center'}, Mascot(), h('div',{class:'sub'},'방을 만드는 중이에요...')));
   let tries = 0;
   const open = ()=>{
@@ -638,7 +654,8 @@ function renderLobby(){
       h('div',{class:'row', style:'margin-top:10px'},
         h('button',{class:'btn mint', disabled: players.length===0, onclick:()=>{ Sfx.music(false); Sfx.start(); nextQuestion(); }}, resume?'▶ 이어서 시작':'▶ 골든벨 시작!'),
         h('span',{class:'muted'}, `${H.list.length}문제`)),
-    ));
+    ), resume ? rkButton() : null);
+  if (RK.el) drawRanking();
   markSeen();
 }
 const seenTags = new Set();
@@ -790,12 +807,56 @@ function renderQuestion(){
         ph==='closed' ? h('button',{class:'btn mint', onclick:revealAnswer},'🔔 정답 공개') : null,
         revealed ? h('button',{class:'btn sky', onclick:renderBoard},'🏆 순위 보기') : null,
         revealed ? h('button',{class:'btn', onclick:nextQuestion}, H.qi+1>=H.list.length?'🎊 최종 결과':'다음 문제 ▶') : null,
-      )));
+      )), rkButton());
+  if (RK.el) drawRanking();
 }
 function updateQuestionCounter(){
   const c = document.getElementById('cnt');
   if (c){ c.textContent = H.answers.size; c.parentElement.lastChild.textContent = `/ ${onlineCount()}명 제출`; }
 }
+
+// ---------- 전체 등수 (언제든 볼 수 있음, 학생 화면은 그대로) ----------
+const RK = { per:30, page:0, auto:false, t:null, el:null };
+function openRanking(){
+  closeRanking();
+  RK.page = 0;
+  RK.el = h('div',{class:'rkov'}); document.body.appendChild(RK.el);
+  drawRanking();
+  document.addEventListener('keydown', rkKey);
+}
+function closeRanking(){ clearInterval(RK.t); RK.t=null; if (RK.el){ RK.el.remove(); RK.el=null; } document.removeEventListener('keydown', rkKey); }
+function rkKey(e){ if(!RK.el) return; if(e.key==='Escape') closeRanking(); else if(e.key==='ArrowRight'){ rkGo(1); } else if(e.key==='ArrowLeft'){ rkGo(-1); } }
+function rkPages(){ return Math.max(1, Math.ceil(H.players.size / RK.per)); }
+function rkGo(d){ const n=rkPages(); RK.page=(RK.page+d+n)%n; drawRanking(); }
+function drawRanking(){
+  if (!RK.el) return;
+  const arr = ranking(); const n = rkPages(); if (RK.page>=n) RK.page=0;
+  const part = arr.slice(RK.page*RK.per, (RK.page+1)*RK.per);
+  // 화면 크기에 맞춰 칸 수와 글자 크기를 정함 (30명: 3칸×10줄, 50명: 5칸×10줄)
+  const cols = RK.per<=30 ? 3 : 4, rows = Math.ceil(RK.per/cols);
+  const avail = window.innerHeight - 170;
+  const rowH = Math.max(28, Math.min(64, Math.floor(avail/rows) - 8));
+  const fs = Math.max(15, Math.min(30, Math.floor(rowH*0.5)));
+  const grid = h('div',{class:'rkgrid', style:`grid-template-rows:repeat(${rows}, ${rowH}px);grid-template-columns:repeat(${cols}, minmax(0,1fr));font-size:${fs}px;--avs:${Math.round(rowH*0.75)}px`},
+    part.map(p=>h('div',{class:'rr'+(RK.per>30?' noav':'')+(p.rank<=3?' top'+p.rank:'')+(p.online?'':' off')},
+      h('span',{class:'rk'}, p.rank+'등'), Av(p.avatar), h('span',{class:'nm'}, p.name), h('span',null, p.score+'점'))));
+  const where = H.phase==='lobby'||H.phase==='resume' ? '시작 전' : (H.phase==='question'||H.phase==='closed' ? `${H.qi+1}번 문제 푸는 중 (${H.qi}번까지 점수)` : `${H.qi+1}번 문제까지 점수`) + ` / 전체 ${H.list.length}문제`;
+  const perBtn = (k)=>h('button',{class:'btn small '+(RK.per===k?'':'white'), onclick:()=>{ RK.per=k; RK.page=0; drawRanking(); }}, `한 화면 ${k}명`);
+  RK.el.replaceChildren(
+    h('div',{class:'rkhead'},
+      h('div',{class:'title', style:'font-size:36px;margin:0'},'🏆 전체 등수'),
+      h('span',{class:'pill'}, `${where} · ${arr.length}명`),
+      h('span',{class:'row'}, perBtn(30), perBtn(50), h('button',{class:'btn small yellow', onclick:closeRanking},'✕ 닫기'))),
+    arr.length ? grid : h('p',{class:'sub'},'아직 들어온 친구가 없어요.'),
+    h('div',{class:'rkfoot'},
+      h('button',{class:'btn small white', disabled:n<2, onclick:()=>rkGo(-1)},'◀ 앞'),
+      h('span',{class:'pill'}, `${RK.page+1} / ${n} 쪽 · ${RK.page*RK.per+1}~${Math.min(arr.length,(RK.page+1)*RK.per)}등`),
+      h('button',{class:'btn small white', disabled:n<2, onclick:()=>rkGo(1)},'뒤 ▶'),
+      h('button',{class:'btn small '+(RK.auto?'':'white'), disabled:n<2, onclick:()=>{ RK.auto=!RK.auto; rkAuto(); drawRanking(); }}, RK.auto?'⏸ 저절로 넘기기 끄기':'▶ 8초마다 저절로 넘기기')));
+}
+function rkAuto(){ clearInterval(RK.t); RK.t=null; if (RK.auto && RK.el) RK.t=setInterval(()=>rkGo(1), 8000); }
+window.addEventListener('resize', ()=>{ if(RK.el) drawRanking(); });
+function rkButton(){ return h('button',{class:'btn sky small rkbtn', onclick:()=>{ openRanking(); rkAuto(); }},'🏆 전체 등수'); }
 
 function renderBoard(){
   H.phase='board';
@@ -808,7 +869,7 @@ function renderBoard(){
       h('span',{class:'rk'}, p.rank), Av(p.avatar), h('span',{class:'nm'}, p.name),
       p.lastGain ? h('span',{class:'gain'}, '+'+p.lastGain) : null, h('span',{class:'sc'}, p.score+'점')))),
     h('div',{class:'row', style:'margin-top:20px'},
-      h('button',{class:'btn', onclick:nextQuestion}, H.qi+1>=H.list.length?'🎊 최종 결과':'다음 문제 ▶'))));
+      h('button',{class:'btn', onclick:nextQuestion}, H.qi+1>=H.list.length?'🎊 최종 결과':'다음 문제 ▶'))), rkButton());
 }
 
 function finalMsg(p){
@@ -816,6 +877,7 @@ function finalMsg(p){
   return {type:'final', rank:p.rank, score:p.score, n:arr.length, top:arr.slice(0,3).map(x=>({name:x.name, avatar:x.avatar, score:x.score, rank:x.rank}))};
 }
 function showFinal(){
+  closeRanking();
   H.phase='final'; clearInterval(H.timer);
   try{ localStorage.removeItem(HOST_KEY); }catch(e){}
   const arr = ranking();
