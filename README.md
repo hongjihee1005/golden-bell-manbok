@@ -9,3 +9,7 @@
 서버 없이 선생님 브라우저가 방장이 되어 PeerJS(WebRTC)로 학생과 연결됩니다. 수업 중에는 선생님 화면을 닫지 마세요.
 
 `src/`는 원본 코드입니다(문제는 `src/questions.js`).
+
+## 기호 3번 안석뽕 독서골든벨 (`seokppong/`)
+
+진형민 글 「기호 3번 안석뽕」 문제 50개(초안). 원본 `seokppong/src/`(문제 `questions.js`), 빌드 `GBDEPS=… node seokppong/src/build.js`. 문제와 정답: [seokppong/questions.md](seokppong/questions.md)
