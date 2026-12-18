@@ -13,3 +13,7 @@
 ## 기호 3번 안석뽕 독서골든벨 (`seokppong/`)
 
 진형민 글 「기호 3번 안석뽕」 문제 50개(초안). 원본 `seokppong/src/`(문제 `questions.js`), 빌드 `GBDEPS=… node seokppong/src/build.js`. 문제와 정답: [seokppong/questions.md](seokppong/questions.md)
+
+## 한밤중 달빛 식당 독서골든벨 (`moonlight/`)
+
+이분희 글 「한밤중 달빛 식당」 문제 50개(초안). 원본 `moonlight/src/`(문제 `questions.js`), 빌드 `GBDEPS=… node moonlight/src/build.js`. 문제와 정답: [moonlight/questions.md](moonlight/questions.md)
