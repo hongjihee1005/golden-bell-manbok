@@ -20,4 +20,4 @@
 
 ## 잘못 뽑은 반장 독서골든벨 (`wrongleader/`)
 
-이은재 글 「잘못 뽑은 반장」 문제 50개(초안). 원본 `wrongleader/src/`(문제 `questions.js`), 빌드 `GBDEPS=… node wrongleader/src/build.js`. 문제와 정답: [wrongleader/questions.md](wrongleader/questions.md)
+이은재 글 「잘못 뽑은 반장」 문제 50개. 여는 날까지 비밀번호로 잠가 둠(`tools/lock.js`, 비밀번호는 적지 않음). 문제와 원본(`src/`)은 열 때 함께 올림.
