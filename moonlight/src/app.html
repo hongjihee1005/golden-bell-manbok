@@ -4,8 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>한밤중 달빛 식당 독서골든벨</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg1:#f1efff; --bg2:#fff6dc; --ink:#2e2a4a; --soft:#625d86;
@@ -194,7 +192,7 @@ function h(tag, attrs, ...kids){
   }
   return el;
 }
-function show(...nodes){ $app.replaceChildren(...nodes); }
+function show(...nodes){ $app.replaceChildren(...nodes.filter(Boolean)); }
 // 글이 칸을 넘치면 글자를 조금씩 줄여 한 화면에 들어가게(낱말 중간에서 끊지 않음)
 function fitText(){
   requestAnimationFrame(()=>{
@@ -279,7 +277,7 @@ function mascotSVG(){
   <text x="66" y="60" text-anchor="middle" font-size="7" font-weight="800" fill="#4b3fb0">달빛 식당</text>
   </svg>`;
 }
-function Mascot(){ return h('div',{html:mascotSVG()}); }
+function Mascot(){ return h('div',{class:'gb-mas'}); }
 
 // ===================== 예비 연결: 중계 서버(MQTT over WebSocket) =====================
 // 학교 네트워크에서 기기끼리 직접 연결(WebRTC)이 막히면 공개 중계 서버로 메시지를 주고받아요.
@@ -423,15 +421,13 @@ const Sfx = {
 
 // ===================== 시작 화면 =====================
 function landing(){
-  show(h('div',{class:'center'},
-    Mascot(),
-    h('div',{class:'title pop'},'한밤중 달빛 식당',h('span',{class:'tl2'},'독서골든벨')),
-    h('p',{class:'sub'},'나쁜 기억 대신 정답을 내요! 달이 뜨면 문이 열리는 골든벨'),
-    h('div',{class:'row'},
-      h('button',{class:'btn', onclick:()=>{Sfx.init();Sfx.click();studentJoin();}},'🙋 학생으로 참여하기'),
-      h('button',{class:'btn sky', onclick:()=>{Sfx.init();Sfx.click();hostSetup();}},'👩‍🏫 선생님 방 만들기')),
-    h('p',{style:'font-size:14px;margin:20px 0 0;opacity:.85'}, '© 초등교사 홍지희 · ', h('a',{href:'https://hongjihee1005.github.io/hong_teacher/copyright.html', target:'_blank', rel:'noopener', style:'color:inherit'},'저작권 안내')),
-  ));
+  show(h('div',{class:'gb-land'},
+    h('div',null, h('small',null,'독서골든벨'), h('h1',null,'한밤중 달빛 식당'), h('p',null,'나쁜 기억 대신 정답을 내요! 달이 뜨면 문이 열리는 골든벨'),
+      h('div',{class:'gb-go'},
+        h('button',{class:'btn', onclick:()=>{Sfx.init();Sfx.click();studentJoin();}},'학생으로 참여하기'),
+        h('button',{class:'btn t', onclick:()=>{Sfx.init();Sfx.click();hostSetup();}},'선생님 방 만들기')),
+      h('div',{class:'cr'}, '© 초등교사 홍지희 · ', h('a',{href:'https://hongjihee1005.github.io/hong_teacher/copyright.html', target:'_blank', rel:'noopener', style:'color:inherit'},'저작권 안내'))),
+    h('div',{class:'gb-art'})));
 }
 
 // =====================================================================
@@ -460,13 +456,13 @@ function hostSetup(){
   const saved = hostLoad();
   const sel = (val, opts, onch)=> h('select',{onchange:e=>onch(e.target.value)}, opts.map(([v,t])=>h('option',{value:v, selected: String(v)===String(val)},t)));
   const num = (k)=> h('input',{type:'number', min:5, max:120, value:s.time[k], onchange:e=>{s.time[k]=Math.max(5,Math.min(120,+e.target.value||s.time[k]));}});
-  show(h('div',{class:'center'},
+  show(h('div',{class:'center gb-set'},
     Mascot(),
-    h('div',{class:'title', style:'font-size:44px'},'골든벨 방 만들기'),
+    h('div',{class:'title'},'골든벨 방 만들기'),
     h('div',{class:'card', style:'max-width:620px;width:100%'},
       h('div',{class:'settings'},
         h('span',null,'문제 수'), sel(s.count, [[50,'50문제 (전체)'],[30,'30문제'],[20,'20문제'],[10,'10문제']], v=>s.count=+v),
-        h('span',null,'문제 순서'), sel(s.order, [['level','쉬운 문제부터 (하→중→상)'],['random','무작위로 섞기']], v=>s.order=v),
+        h('span',null,'문제 순서'), sel(s.order, [['level','쉬운 문제부터'],['random','무작위로 섞기']], v=>s.order=v),
         h('span',null,'몇 번 문제부터'), sel(s.start||1, [[1,'1번부터'],[11,'11번부터'],[21,'21번부터 (1~20번은 맨 뒤로)'],[31,'31번부터'],[41,'41번부터']], v=>s.start=+v),
         h('span',null,'O/X 제한 시간(초)'), num('ox'),
         h('span',null,'객관식 제한 시간(초)'), num('mc'),
@@ -476,17 +472,17 @@ function hostSetup(){
         h('span',null,'대기실 배경음악'), sel(s.music?1:0, [[1,'켜기'],[0,'끄기']], v=>s.music=v==='1'),
       ),
       h('div',{class:'row', style:'margin-top:14px'},
-        h('button',{class:'btn white small', onclick:showQuestionList},'📖 문제 50개 미리 보기'),
+        h('button',{class:'btn white small', onclick:showQuestionList},'문제 50개 미리 보기'),
       )
     ),
     h('div',{class:'row', style:'margin-top:18px'},
-      h('button',{class:'btn mint', onclick:()=>{Sfx.init();Sfx.click();hostCreate(null);}},'🎉 방 만들기'),
-      saved ? h('button',{class:'btn yellow', onclick:()=>{Sfx.init();Sfx.click();hostCreate(saved);}}, `↩️ 이어서 하기 (방 ${saved.pin}, ${saved.nextQi+1}번 문제부터)`) : null,
+      h('button',{class:'btn mint', onclick:()=>{Sfx.init();Sfx.click();hostCreate(null);}},'방 만들기'),
+      saved ? h('button',{class:'btn yellow', onclick:()=>{Sfx.init();Sfx.click();hostCreate(saved);}}, `이어서 하기 (방 ${saved.pin}, ${saved.nextQi+1}번 문제부터)`) : null,
       saved ? h('button',{class:'btn white small', title:'저장된 이어서 하기를 지워요', onclick:e=>{
         const b=e.currentTarget;
         if (b._arm && Date.now()-b._arm<3000){ try{ localStorage.removeItem(HOST_KEY); }catch(x){} toast('이어서 하기를 지웠어요'); hostSetup(); return; }
-        b._arm=Date.now(); b.textContent='한 번 더 누르면 지워져요'; setTimeout(()=>{ if(b.isConnected) b.textContent='🗑 이어서 하기 지우기'; }, 3000);
-      }}, '🗑 이어서 하기 지우기') : null,
+        b._arm=Date.now(); b.textContent='한 번 더 누르면 지워져요'; setTimeout(()=>{ if(b.isConnected) b.textContent='이어서 하기 지우기'; }, 3000);
+      }}, '이어서 하기 지우기') : null,
       h('button',{class:'btn white', onclick:landing},'처음으로'),
     ),
     location.protocol==='file:' ? h('p',{class:'err', style:'max-width:620px'},'지금은 내 컴퓨터의 파일로 열려 있어요. 학생 기기에서 들어오려면 이 파일을 인터넷 주소(웹사이트)에 올려서 그 주소로 열어 주세요.') : null,
@@ -683,22 +679,22 @@ function renderLobby(){
   if (H.settings.music && !Sfx.musicOn) Sfx.music(true);
   show(
     h('div',{class:'topbar'},
-      h('span',{class:'pill'},'📚 한밤중 달빛 식당 독서골든벨'),
+      h('span',{class:'pill'},'한밤중 달빛 식당 독서골든벨'),
       h('span',{class:'row'},
-        h('button',{class:'iconbtn', title:'효과음', onclick:e=>{Sfx.on=!Sfx.on; H.settings.sound=Sfx.on; e.target.textContent=Sfx.on?'🔊':'🔇';}}, Sfx.on?'🔊':'🔇'),
-        h('button',{class:'iconbtn', title:'배경음악', onclick:e=>{H.settings.music=!H.settings.music; Sfx.music(H.settings.music); e.target.textContent=H.settings.music?'🎵':'🎵✕';}}, H.settings.music?'🎵':'🎵✕'))),
-    h('div',{class:'center', style:'justify-content:flex-start;padding-top:0'},
+        h('button',{class:'iconbtn', title:'효과음', onclick:e=>{Sfx.on=!Sfx.on; H.settings.sound=Sfx.on; e.target.textContent=Sfx.on?'소리 켜짐':'소리 꺼짐';}}, Sfx.on?'소리 켜짐':'소리 꺼짐'),
+        h('button',{class:'iconbtn', title:'배경음악', onclick:e=>{H.settings.music=!H.settings.music; Sfx.music(H.settings.music); e.target.textContent=H.settings.music?'음악 켜짐':'음악 꺼짐';}}, H.settings.music?'음악 켜짐':'음악 꺼짐'))),
+    h('div',{class:'center gb-lob'},
       h('div',{class:'card pinbox'},
         h('div',null,
-          h('div',{class:'sub', style:'margin:0'},'① 아래 주소로 들어가요'),
+          h('div',{class:'sub', style:'margin:0'},'이 주소로 들어와요'),
           h('div',{style:'font-size:18px;word-break:break-all;max-width:440px;margin:4px 0 10px'}, url),
-          h('div',{class:'sub', style:'margin:0'},'② 방 번호를 넣어요'),
+          h('div',{class:'sub', style:'margin:0'},'방 번호'),
           h('div',{class:'pin'}, H.pin)),
         qrNode),
       h('div',{class:'sub', style:'margin:16px 0 0'}, resume ? `이어서 하기: ${H.qi+2}번 문제부터 · 들어온 친구 ${onlineCount()} / ${players.length}명` : `들어온 친구 ${players.length}명`),
       h('div',{class:'muted', style:'font-size:15px;margin-top:4px'}, `연결 통로: 직접 연결 ${H.peer&&H.peer.open?'✓':'✕'} · 예비 연결 ${HostRelay.clients.length}/${RELAY_URLS.length}`),
       h('div',{class:'row', style:'margin-top:10px'},
-        h('button',{class:'btn mint', disabled: players.length===0, onclick:()=>{ Sfx.music(false); Sfx.start(); nextQuestion(); }}, resume?'▶ 이어서 시작':'▶ 골든벨 시작!'),
+        h('button',{class:'btn mint', disabled: players.length===0, onclick:()=>{ Sfx.music(false); Sfx.start(); nextQuestion(); }}, resume?'이어서 시작':'골든벨 시작'),
         h('span',{class:'muted'}, `${H.list.length}문제`)),
       h('div',{class:'players'+(players.length>40?' many':'')}, players.map(p=>h('span',{class:'ptag'+(p.online?'':' off')+(seenTags.has(p.sid)?'':' new')}, Av(p.avatar), p.name,
           resume?null:h('button',{title:'내보내기', onclick:()=>{ if(confirmKick(p)){} }},'✕')))),
@@ -824,7 +820,7 @@ function renderQuestion(){
     body = h('div',{class:'choices'}, q.c.map((c,i)=>h('div',{class:`choice c${i}`+(revealed&&!right.includes(i)?' dim':'')+(revealed&&right.includes(i)?' right':'')},
       h('span',{class:'mark'}, SHAPES[i]), h('span',{class:'ct'}, c), revealed?h('span',{class:'cnt'},counts[i]+'명'):null)));
   } else {
-    let inner = [h('div',{class:'muted'},'✏️ 정답을 직접 써서 내요')];
+    let inner = [h('div',{class:'muted'},'정답을 직접 써서 내요')];
     if (revealed){
       const groups = new Map();
       H.answers.forEach((a,sid)=>{ const n=norm(a.value); if(!n) return; const g=groups.get(n)||{text:a.value,count:0,ok:(H.results.get(sid)||{}).correct}; g.count++; groups.set(n,g); });
@@ -844,19 +840,19 @@ function renderQuestion(){
     h('div',{class:'topbar'},
       h('span',{class:'row'}, h('span',{class:'pill'}, `${H.qi+1} / ${H.list.length}`), h('span',{class:'pill lv lv-'+q.lv}, '난이도 '+q.lv), h('span',{class:'pill typeTag'}, TYPE_NAME[q.t])),
       h('span',{class:'row'}, h('span',{class:'pill'},'방 번호 '+H.pin),
-        h('button',{class:'iconbtn', onclick:e=>{Sfx.on=!Sfx.on; H.settings.sound=Sfx.on; e.target.textContent=Sfx.on?'🔊':'🔇';}}, Sfx.on?'🔊':'🔇'))),
+        h('button',{class:'iconbtn', onclick:e=>{Sfx.on=!Sfx.on; H.settings.sound=Sfx.on; e.target.textContent=Sfx.on?'소리 켜짐':'소리 꺼짐';}}, Sfx.on?'소리 켜짐':'소리 꺼짐'))),
     h('div',{class:'qwrap'},
       h('div',{class:'qtext'+(ph==='question'?' pop':'')}, h('span',null,q.q)),
       h('div',{class:'qmid'},
-        h('div',{id:'tm', class:'timer'}, ph==='question' ? String(remain) : (revealed ? '✔' : '⏰')),
-        revealed ? h('div',{class:'explain', style:'flex:1'}, '💡 ', q.ex) : h('div',{style:'flex:1;font-size:26px;text-align:center'}, ph==='closed' ? '시간 끝! 정답을 공개해 볼까요?' : ''),
+        h('div',{id:'tm', class:'timer'+(ph==='question'?'':' tx')}, ph==='question' ? String(remain) : (revealed ? '정답' : '끝')),
+        revealed ? h('div',{class:'explain', style:'flex:1'}, q.ex) : h('div',{style:'flex:1;font-size:26px;text-align:center'}, ph==='closed' ? '시간 끝! 정답을 공개해 볼까요?' : ''),
         h('div',{class:'counter'}, h('b',{id:'cnt'}, String(answered)), `/ ${total}명 제출`)),
       body,
       h('div',{class:'bottombar'},
-        ph==='question' ? h('button',{class:'btn yellow', onclick:closeQuestion},'⏹ 지금 마감') : null,
-        ph==='closed' ? h('button',{class:'btn mint', onclick:revealAnswer},'🔔 정답 공개') : null,
-        revealed ? h('button',{class:'btn sky', onclick:renderBoard},'🏆 순위 보기') : null,
-        revealed ? h('button',{class:'btn', onclick:nextQuestion}, H.qi+1>=H.list.length?'🎊 최종 결과':'다음 문제 ▶') : null,
+        ph==='question' ? h('button',{class:'btn yellow', onclick:closeQuestion},'지금 마감') : null,
+        ph==='closed' ? h('button',{class:'btn mint', onclick:revealAnswer},'정답 공개') : null,
+        revealed ? h('button',{class:'btn sky', onclick:renderBoard},'순위 보기') : null,
+        revealed ? h('button',{class:'btn', onclick:nextQuestion}, H.qi+1>=H.list.length?'최종 결과 보기':'다음 문제') : null,
       )), rkButton());
   fitText();
   if (RK.el) drawRanking();
@@ -895,32 +891,32 @@ function drawRanking(){
   const perBtn = (k)=>h('button',{class:'btn small '+(RK.per===k?'':'white'), onclick:()=>{ RK.per=k; RK.page=0; drawRanking(); }}, `한 화면 ${k}명`);
   RK.el.replaceChildren(
     h('div',{class:'rkhead'},
-      h('div',{class:'title', style:'font-size:36px;margin:0'},'🏆 전체 등수'),
+      h('div',{class:'title', style:'font-size:36px;margin:0'},'전체 등수'),
       h('span',{class:'pill'}, `${where} · ${arr.length}명`),
-      h('span',{class:'row'}, h('button',{class:'btn small yellow', onclick:closeRanking},'✕ 닫기'))),
+      h('span',{class:'row'}, h('button',{class:'btn small yellow', onclick:closeRanking},'닫기'))),
     arr.length ? grid : h('p',{class:'sub'},'아직 들어온 친구가 없어요.'),
     h('div',{class:'rkfoot'},
-      h('button',{class:'btn small white', disabled:n<2, onclick:()=>rkGo(-1)},'◀ 앞'),
+      h('button',{class:'btn small white', disabled:n<2, onclick:()=>rkGo(-1)},'앞 쪽'),
       h('span',{class:'pill'}, `${RK.page+1} / ${n} 쪽 · ${RK.page*RK.per+1}~${Math.min(arr.length,(RK.page+1)*RK.per)}등`),
-      h('button',{class:'btn small white', disabled:n<2, onclick:()=>rkGo(1)},'뒤 ▶'),
-      h('button',{class:'btn small '+(RK.auto?'':'white'), disabled:n<2, onclick:()=>{ RK.auto=!RK.auto; rkAuto(); drawRanking(); }}, RK.auto?'⏸ 저절로 넘기기 끄기':'▶ 8초마다 저절로 넘기기')));
+      h('button',{class:'btn small white', disabled:n<2, onclick:()=>rkGo(1)},'뒤 쪽'),
+      h('button',{class:'btn small '+(RK.auto?'':'white'), disabled:n<2, onclick:()=>{ RK.auto=!RK.auto; rkAuto(); drawRanking(); }}, RK.auto?'저절로 넘기기 끄기':'8초마다 저절로 넘기기')));
 }
 function rkAuto(){ clearInterval(RK.t); RK.t=null; if (RK.auto && RK.el) RK.t=setInterval(()=>rkGo(1), 8000); }
 window.addEventListener('resize', ()=>{ if(RK.el) drawRanking(); });
-function rkButton(){ return h('button',{class:'btn sky small rkbtn', onclick:()=>{ openRanking(); rkAuto(); }},'🏆 전체 등수'); }
+function rkButton(){ return h('button',{class:'btn sky small rkbtn', onclick:()=>{ openRanking(); rkAuto(); }},'전체 등수'); }
 
 function renderBoard(){
   H.phase='board';
   const arr = ranking().slice(0,5);
   Sfx.pop();
   show(h('div',{class:'center', style:'justify-content:flex-start'},
-    h('div',{class:'title', style:'font-size:46px'},'🏆 지금 순위'),
+    h('div',{class:'title', style:'font-size:46px'},'지금 순위'),
     h('div',{class:'sub'}, `${H.qi+1} / ${H.list.length} 문제`),
     h('div',{class:'board'}, arr.map((p,i)=>h('div',{class:'brow', style:`animation-delay:${i*.08}s`},
       h('span',{class:'rk'}, p.rank), Av(p.avatar), h('span',{class:'nm'}, p.name),
       p.lastGain ? h('span',{class:'gain'}, '+'+p.lastGain) : null, h('span',{class:'sc'}, p.score+'점')))),
     h('div',{class:'row', style:'margin-top:20px'},
-      h('button',{class:'btn', onclick:nextQuestion}, H.qi+1>=H.list.length?'🎊 최종 결과':'다음 문제 ▶'))), rkButton());
+      h('button',{class:'btn', onclick:nextQuestion}, H.qi+1>=H.list.length?'최종 결과 보기':'다음 문제'))), rkButton());
 }
 
 function finalMsg(p){
@@ -936,12 +932,12 @@ function showFinal(){
   Sfx.fanfare(); setTimeout(()=>confetti(140), 300);
   const pod = (p, cls, delay)=> p ? h('div',{class:'pod '+cls, style:`animation-delay:${delay}s`}, Av(p.avatar), h('div',{class:'nm'}, p.name), h('div',{class:'blk'}, p.rank+'등', h('div',{style:'font-size:20px'}, p.score+'점'))) : h('div');
   show(h('div',{class:'center', style:'justify-content:flex-start'},
-    h('div',{class:'title'},'🎊 최종 결과 🎊'),
+    h('div',{class:'title gb-fin'},'최종 결과'),
     h('div',{class:'podium'}, pod(arr[1],'p2',.6), pod(arr[0],'p1',1.2), pod(arr[2],'p3',.2)),
     h('div',{class:'board'}, arr.map((p,i)=>h('div',{class:'brow', style:`animation-delay:${Math.min(i,20)*.05}s`},
       h('span',{class:'rk'}, p.rank), Av(p.avatar), h('span',{class:'nm'}, p.name), h('span',{class:'sc'}, p.score+'점')))),
     h('div',{class:'row', style:'margin:20px 0'},
-      h('button',{class:'btn sky', onclick:downloadCSV},'💾 결과 저장(엑셀용 CSV)'),
+      h('button',{class:'btn sky', onclick:downloadCSV},'결과 저장(엑셀용 CSV)'),
       h('button',{class:'btn white', onclick:()=>{ try{H.peer.destroy();}catch(e){} location.href = location.pathname + (extraParams().toString()?'?'+extraParams():''); }},'새 게임'))));
 }
 function downloadCSV(){
@@ -988,7 +984,7 @@ function studentJoin(err){
       pinIn, nameIn,
       h('div',{class:'muted', style:'font-size:18px'},'나의 달빛 식당 친구를 골라요'),
       pick, errEl,
-      h('button',{class:'btn', style:'width:100%', onclick:go},'들어가기 🚀')),
+      h('button',{class:'btn', style:'width:100%', onclick:go},'들어가기')),
     h('button',{class:'btn white small', style:'margin-top:14px', onclick:landing},'처음으로')));
 }
 
@@ -1103,7 +1099,7 @@ function stuOnData(msg){
     case 'lobby': S.vk='L'; stuWaiting(); break;
     case 'question': S.vk=(msg.open?'Q':'C')+msg.num; stuQuestion(msg); break;
     case 'ack': if (S.q && msg.num===S.q.num){ S.answered=true; S.pend=null; clearInterval(S.pendT); S.q.order=msg.order; stuSubmitted(); } break;
-    case 'closed': if (S.q && msg.num===S.q.num){ S.vk='C'+msg.num; S.q.open=false; clearInterval(S.tmr); if(!S.answered) stuStatus('⏰ 시간 끝!', '선생님이 정답을 공개할 때까지 기다려요'); } break;
+    case 'closed': if (S.q && msg.num===S.q.num){ S.vk='C'+msg.num; S.q.open=false; clearInterval(S.tmr); if(!S.answered) stuStatus('시간 끝!', '선생님이 정답을 공개할 때까지 기다려요'); } break;
     case 'reveal': S.vk='R'+msg.num; S.pend=null; clearInterval(S.pendT); stuReveal(msg); break;
     case 'final': S.vk='F'; stuFinal(msg); break;
     case 'kicked': S.kicked=true; S.joined=false; S.attempt++; clearInterval(S.pingT); try{localStorage.removeItem(STU_KEY);}catch(e){} try{S.peer&&S.peer.destroy();}catch(e){} try{S.mq&&S.mq.close();}catch(e){} (S.relayAll||[]).forEach(o=>{ try{ o.close(); }catch(e){} }); studentJoin('선생님이 방에서 내보냈어요. 다시 들어올 수 있어요.'); break;
@@ -1114,7 +1110,7 @@ function stuHeader(){
 }
 function stuWaiting(){
   show(stuHeader(), h('div',{class:'center'}, Av(S.avatar,'av mascot'),
-    h('div',{class:'title', style:'font-size:36px'},'들어왔어요! 🎉'),
+    h('div',{class:'title', style:'font-size:36px'},'들어왔어요!'),
     h('p',{class:'sub'},'화면에 내 이름이 나왔는지 확인해요.\n선생님이 시작할 때까지 기다려요.')));
   Sfx.pop();
 }
@@ -1122,7 +1118,7 @@ function stuQuestion(m){
   S.q = m; S.sel=[]; S.answered = m.answered;
   clearInterval(S.tmr);
   if (m.answered) return stuSubmitted();
-  if (!m.open) return stuStatus('⏰ 시간 끝!', '선생님이 정답을 공개할 때까지 기다려요');
+  if (!m.open) return stuStatus('시간 끝!', '선생님이 정답을 공개할 때까지 기다려요');
   const end = Date.now() + m.remain;
   const bar = h('i',{style:'transform:scaleX(1)'});
   const send = value => {
@@ -1168,7 +1164,7 @@ function stuSubmitted(){
   clearInterval(S.tmr);
   const o = S.q && S.q.order;
   show(stuHeader(), h('div',{class:'center'}, Av(S.avatar,'av mascot'),
-    h('div',{class:'title', style:'font-size:36px'},'제출 완료! ✅'),
+    h('div',{class:'title', style:'font-size:36px'},'제출했어요!'),
     o ? h('p',{class:'sub'}, `${o}번째로 냈어요!`) : null,
     h('p',{class:'sub'},'선생님이 정답을 공개하면 결과를 알 수 있어요')));
 }
@@ -1176,9 +1172,9 @@ function stuReveal(m){
   clearInterval(S.tmr);
   S.score = m.score;
   let big, cls;
-  if (!m.answered){ big='⏰ 답을 못 냈어요'; cls='resNo'; Sfx.wrong(); }
-  else if (m.correct){ big='⭕ 정답!'; cls='resOk'; Sfx.correct(); confetti(40); }
-  else { big='❌ 아쉬워요'; cls='resNo'; Sfx.wrong(); }
+  if (!m.answered){ big='답을 못 냈어요'; cls='resNo'; Sfx.wrong(); }
+  else if (m.correct){ big='정답!'; cls='resOk'; Sfx.correct(); confetti(40); }
+  else { big='아쉬워요'; cls='resNo'; Sfx.wrong(); }
   show(stuHeader(), h('div',{class:'center'},
     Av(S.avatar,'av mascot'),
     h('div',{class:'resBig pop '+cls}, big),
@@ -1192,14 +1188,13 @@ function stuFinal(m){
   S.done = true; clearInterval(S.tmr); S.score = m.score;
   try{ localStorage.removeItem(STU_KEY); }catch(e){}
   Sfx.fanfare(); if (m.rank<=3) confetti(120);
-  const medal = m.rank===1?'🥇':m.rank===2?'🥈':m.rank===3?'🥉':'🎉';
   show(stuHeader(), h('div',{class:'center'},
     h('div',{class:'title'},'골든벨 끝!'),
     Av(S.avatar,'av mascot'),
-    h('div',{class:'resBig pop'}, `${medal} ${m.rank}등`),
+    h('div',{class:'resBig pop'}, `${m.rank}등`),
     h('div',{class:'scoreline'}, `${m.n}명 중 ${m.rank}등 · ${m.score}점`),
     h('div',{class:'board', style:'margin-top:16px;max-width:420px'}, m.top.map(t=>h('div',{class:'brow'}, h('span',{class:'rk'},t.rank), Av(t.avatar), h('span',{class:'nm'}, t.name), h('span',{class:'sc'}, t.score+'점')))),
-    h('p',{class:'sub', style:'margin-top:16px'},'슬픈 기억도 소중한 나의 일부! 모두 수고했어요 🌙')));
+    h('p',{class:'sub', style:'margin-top:16px'},'슬픈 기억도 소중한 나의 일부! 모두 수고했어요')));
 }
 
 // ===================== 시작 =====================
