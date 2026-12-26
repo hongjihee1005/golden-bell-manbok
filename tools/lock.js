@@ -27,7 +27,7 @@ button:disabled{opacity:.6}
 #m{min-height:1.6em;margin:12px 0 0;font-size:16px;color:#b23a1c}
 </style></head><body>
 <form id="f"><h1>${title}</h1><p>아직 준비 중이에요.<br>선생님이 열어 주시면 만나요!</p>
-<label for="p">비밀번호</label><input id="p" type="password" autocomplete="off"><button id="b">열기</button><div id="m" role="status"></div></form>
+<label for="p">비밀번호</label><input id="p" type="password" autocomplete="off"><button id="b">열기</button><div id="m" role="status"></div><p style="font-size:14px;margin:10px 0 0">© 초등교사 홍지희 · <a href="https://hongjihee1005.github.io/hong_teacher/copyright.html" target="_blank" rel="noopener" style="color:inherit">저작권 안내</a></p></form>
 <script>
 (function(){
   var D=${D}, K='gblock:'+location.pathname, $=function(i){return document.getElementById(i)};
