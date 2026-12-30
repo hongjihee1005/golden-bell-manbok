@@ -20,11 +20,11 @@
 
 ## 잘못 뽑은 반장 독서골든벨 (`wrongleader/`)
 
-이은재 글 「잘못 뽑은 반장」 문제 50개. 여는 날까지 비밀번호로 잠가 둠(`tools/lock.js`, 비밀번호는 적지 않음). 문제와 원본(`src/`)은 열 때 함께 올림.
+이은재 글 「잘못 뽑은 반장」 문제 50개(초안, 2026-12-31 엶). 원본 `wrongleader/src/`(문제 `questions.js`), 빌드 `GBDEPS=… node wrongleader/src/build.js`. 문제와 정답: [wrongleader/questions.md](wrongleader/questions.md)
 
 ## 화면 모양 (2026-12-26 재디자인)
 
-책마다 이야기 속 물건을 입체로 만들어 찍은 그림(`art3d/scene.html`, 찍기 `shoot.js`)을 씀. 문제나 기능은 `src/`에서 고쳐 빌드한 뒤 `HT=<hong_teacher 저장소> python3 tools/skin.py`로 옷을 입힐 것(글꼴·그림·모양이 `index.html` 한 파일에 들어감, 여러 번 돌려도 안전). 「잘못 뽑은 반장」은 잠긴 동안 겉 화면만 바뀌므로, 열 때 새로 만든 `index.html`에 이 도구를 돌릴 것.
+책마다 이야기 속 물건을 입체로 만들어 찍은 그림(`art3d/scene.html`, 찍기 `shoot.js`)을 씀. 문제나 기능은 `src/`에서 고쳐 빌드한 뒤 `HT=<hong_teacher 저장소> python3 tools/skin.py`로 옷을 입힐 것(글꼴·그림·모양이 `index.html` 한 파일에 들어감, 여러 번 돌려도 안전). 책을 비밀번호로 잠가 올릴 때는 `tools/lock.js`.
 
 ## 저작권
 
