@@ -10,6 +10,7 @@ BOOK = {  # 폴더: (그림, 바탕, 주된 색, 글자, 옅은 색, 제목 글�
     'caterpillar': ('caterpillar', '#DCEDC8', '#2F7A2E', '#1E3318', '#F5FAEE', 'gg', '#1E3318'),
     'seokppong': ('seokppong', '#D5E5F7', '#1F56A8', '#14243F', '#F2F7FD', 'bh', '#14243F'),
     'wrongleader': ('wrongleader', '#D3EADF', '#1F7A5A', '#17352A', '#F1F9F5', 'ps', '#17352A'),   # 잠긴 동안에는 겉 화면(lock)만
+    'villainhouse': ('villainhouse', '#F6DCE8', '#8C2F63', '#3A1B2E', '#FCF4F8', 'ju', '#3A1B2E'),
     'moonlight': ('moonlight', '#332C6E', '#4A3FA8', '#25204A', '#F4F3FC', 'gb-b', '#FFFFFF'),
 }
 REP = [  # (예전 글, 새 글)
