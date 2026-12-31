@@ -22,6 +22,10 @@
 
 이은재 글 「잘못 뽑은 반장」 문제 50개(초안, 2026-12-31 엶). 원본 `wrongleader/src/`(문제 `questions.js`), 빌드 `GBDEPS=… node wrongleader/src/build.js`. 문제와 정답: [wrongleader/questions.md](wrongleader/questions.md)
 
+## 악당이 사는 집 독서골든벨 (`villainhouse/`)
+
+이꽃님 글 「악당이 사는 집」 문제 50개(초안). 원본 `villainhouse/src/`(문제 `questions.js`), 빌드 `GBDEPS=… node villainhouse/src/build.js`. 문제와 정답: [villainhouse/questions.md](villainhouse/questions.md)
+
 ## 화면 모양 (2026-12-26 재디자인)
 
 책마다 이야기 속 물건을 입체로 만들어 찍은 그림(`art3d/scene.html`, 찍기 `shoot.js`)을 씀. 문제나 기능은 `src/`에서 고쳐 빌드한 뒤 `HT=<hong_teacher 저장소> python3 tools/skin.py`로 옷을 입힐 것(글꼴·그림·모양이 `index.html` 한 파일에 들어감, 여러 번 돌려도 안전). 책을 비밀번호로 잠가 올릴 때는 `tools/lock.js`.
